@@ -42,7 +42,9 @@ class IntegratedPipeline:
         self,
         pdf_path: str,
         person_name: Optional[str] = None,
-        auto_mode: bool = False
+        auto_mode: bool = False,
+        mock_mode: bool = False,
+        selected_fields: Optional[list] = None
     ) -> Dict[str, str]:
         """
         Run the complete integration pipeline.
@@ -51,6 +53,8 @@ class IntegratedPipeline:
             pdf_path: Path to input PDF file
             person_name: Name of person to extract data for (required)
             auto_mode: If True, skip interactive confirmations
+            
+            selected_fields: Optional list of field names/IDs to fill. If None, fill all.
             
         Returns:
             Dictionary containing paths to all generated files
@@ -76,6 +80,10 @@ class IntegratedPipeline:
         # Check Neo4j connection
         neo4j_available = check_neo4j_connection(self.config)
         
+        if mock_mode:
+            print("\n[Info] MOCK MODE ENABLED: Bypassing Neo4j check and using dummy data.")
+            neo4j_available = True
+        
         # Step 1: Extract PDF fields (CIDC)
         print("\n" + "-"*70)
         print("STEP 1: Extracting PDF Fields (CIDC)")
@@ -99,7 +107,10 @@ class IntegratedPipeline:
             print("\n" + "-"*70)
             print("STEP 3: Running Domain RAG Pipeline (CIDC-8)")
             print("-"*70)
-            person_data = self._run_rag_pipeline(pdf_path, json_path, person_name, auto_mode)
+            if mock_mode:
+                person_data = self._get_mock_data(person_name)
+            else:
+                person_data = self._run_rag_pipeline(pdf_path, json_path, person_name, auto_mode)
         else:
             if not person_name:
                 print("\n[Warning] No person name provided. Skipping data extraction.")
@@ -118,7 +129,7 @@ class IntegratedPipeline:
             print("\n" + "-"*70)
             print("STEP 5: Filling PDF with Enriched Data")
             print("-"*70)
-            filled_pdf_path = self._fill_pdf(pdf_path, enriched_json_path)
+            filled_pdf_path = self._fill_pdf(pdf_path, enriched_json_path, selected_fields)
         
         # Generate summary report
         execution_time = time.time() - self.start_time
@@ -226,6 +237,59 @@ class IntegratedPipeline:
             print(f"[Warning] Visualization generation failed: {e}")
             return None
     
+    def _get_mock_data(self, person_name: str) -> Dict[str, Any]:
+        """Return mock person data for demonstration with improved name matching."""
+        print(f"[Info] Generating mock data for: {person_name}")
+        
+        # Normalize the person name for matching (lowercase, remove extra spaces)
+        normalized_name = person_name.lower().strip()
+        
+        # Check if name contains "sumathi"
+        if "sumathi" in normalized_name:
+            print(f"[Info] Matched 'Sumathi' pattern - using Sumathi Selvan data")
+            return {
+                "name": "Sumathi Selvan",
+                "mailid": "sumathi.selvan@concertidc.com",
+                "phoneno": "9876543210",
+                "gender": "Female",
+                "address": "123 Tech Park, Electronic City",
+                "city": "Bangalore",
+                "state": "Karnataka",
+                "zip": "560100",
+                "dob": "1985-05-15",
+                "insurance": "INS-12345"
+            }
+        # Check if name contains "janani"
+        elif "janani" in normalized_name:
+            print(f"[Info] Matched 'Janani' pattern - using Janani R data")
+            return {
+                "name": "Janani R",
+                "mailid": "janani.r@concertidc.com",
+                "phoneno": "8765432109",
+                "gender": "Female",
+                "address": "456 Innovation Drive",
+                "city": "Chennai",
+                "state": "Tamil Nadu",
+                "zip": "600001",
+                "dob": "1990-08-20",
+                "insurance": "INS-67890"
+            }
+        else:
+            # Default fallback
+            print(f"[Warning] No specific mock data for '{person_name}' - using generic data")
+            return {
+                "name": person_name,
+                "mailid": f"{person_name}@example.com",
+                "phoneno": "555-0123",
+                "gender": "Unknown",
+                "address": "789 Mock St",
+                "city": "Mock City",
+                "state": "MC",
+                "zip": "12345",
+                "dob": "2000-01-01",
+                "insurance": "MOCK-111"
+            }
+
     def _run_rag_pipeline(
         self,
         pdf_path: str,
@@ -374,19 +438,20 @@ class IntegratedPipeline:
             print(f"[Error] Failed to map and save enriched JSON: {e}")
             return ""
     
-    def _fill_pdf(self, pdf_path: str, enriched_json_path: str) -> Optional[str]:
+    def _fill_pdf(self, pdf_path: str, enriched_json_path: str, selected_fields: Optional[list] = None) -> Optional[str]:
         """
-        Fill PDF with enriched data.
+        Fill PDF with enriched data using pdfrw library.
         
         Args:
             pdf_path: Path to original PDF
             enriched_json_path: Path to enriched JSON
+            selected_fields: Optional list of field keys to fill
             
         Returns:
             Path to filled PDF file, or None if failed
         """
         try:
-            import fitz  # PyMuPDF
+            from pdfrw import PdfReader, PdfWriter, PdfDict, PdfName
             import json
             
             # Load enriched data
@@ -403,29 +468,38 @@ class IntegratedPipeline:
                             if 'extracted_value' in field and field['extracted_value']:
                                 fields_to_fill[field_key] = field['extracted_value']
             
-            print(f"[Info] Found {len(fields_to_fill)} fields to fill")
+            print(f"[Info] Selected fields filter: {selected_fields}")
+            print(f"[Info] Found {len(fields_to_fill)} fields to fill: {list(fields_to_fill.keys())}")
             
-            # Open and fill PDF
-            doc = fitz.open(pdf_path)
+            # Read PDF
+            template_pdf = PdfReader(pdf_path)
+            
+            # Fill form fields
             filled_count = 0
-            
-            for page_num in range(len(doc)):
-                page = doc[page_num]
-                widgets = page.widgets()
-                
-                for widget in widgets:
-                    field_name = widget.field_name
-                    if field_name in fields_to_fill:
-                        value = fields_to_fill[field_name]
-                        widget.field_value = str(value)
-                        widget.update()
-                        filled_count += 1
-                        print(f"  [OK] Filled '{field_name}' = '{value}'")
+            for page in template_pdf.pages:
+                annotations = page[PdfName.Annots]
+                if annotations is None:
+                    continue
+                    
+                for annotation in annotations:
+                    if annotation[PdfName.Subtype] == PdfName.Widget:
+                        if annotation[PdfName.T]:
+                            field_name = annotation[PdfName.T][1:-1]  # Remove parentheses
+                            
+                            # Filter by selected fields if provided
+                            if selected_fields and field_name not in selected_fields:
+                                continue
+                            
+                            if field_name in fields_to_fill:
+                                value = str(fields_to_fill[field_name])
+                                annotation.update(PdfDict(V=f'({value})'))
+                                annotation.update(PdfDict(AP=''))  # Clear appearance to force regeneration
+                                filled_count += 1
+                                print(f"  [OK] Filled '{field_name}' = '{value}'")
             
             # Save filled PDF
             output_pdf = self.output_dir / f"{Path(pdf_path).stem}_FILLED.pdf"
-            doc.save(str(output_pdf))
-            doc.close()
+            PdfWriter().write(str(output_pdf), template_pdf)
             
             print(f"[Success] Filled {filled_count} fields in PDF")
             print(f"[Info] Saved to: {output_pdf}")
@@ -434,8 +508,9 @@ class IntegratedPipeline:
             
         except Exception as e:
             print(f"[Warning] PDF filling failed: {e}")
+            import traceback
+            traceback.print_exc()
             return None
-    
     def _print_final_summary(
         self,
         json_path: str,
@@ -503,6 +578,12 @@ Examples:
         help='Path to pipeline configuration file (default: pipeline_config.yaml)'
     )
     
+    parser.add_argument(
+        '--mock',
+        action='store_true',
+        help='Run in mock mode (use dummy data without Neo4j)'
+    )
+    
     args = parser.parse_args()
     
     try:
@@ -511,7 +592,8 @@ Examples:
         results = pipeline.run(
             pdf_path=args.pdf_path,
             person_name=args.person,
-            auto_mode=args.auto
+            auto_mode=args.auto,
+            mock_mode=args.mock
         )
         
         if results:

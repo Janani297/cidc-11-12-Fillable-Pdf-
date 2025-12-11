@@ -1,0 +1,1434 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DocuMind - Intelligent Document Management System</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --secondary-gradient: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            --success-gradient: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            --glass-bg: rgba(255, 255, 255, 0.95);
+            --glass-border: rgba(255, 255, 255, 0.18);
+            --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.08);
+            --shadow-md: 0 8px 32px rgba(0, 0, 0, 0.12);
+            --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.16);
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+            background-attachment: fixed;
+            min-height: 100vh;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        /* Animated background particles */
+        @keyframes float {
+
+            0%,
+            100% {
+                transform: translateY(0px) rotate(0deg);
+            }
+
+            50% {
+                transform: translateY(-20px) rotate(180deg);
+            }
+        }
+
+        .bg-particle {
+            position: fixed;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.1);
+            pointer-events: none;
+            animation: float 6s ease-in-out infinite;
+        }
+
+        .app-container {
+            max-width: 1600px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 1;
+        }
+
+        .header {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 32px 40px;
+            margin-bottom: 32px;
+            box-shadow: var(--shadow-lg);
+            border: 1px solid var(--glass-border);
+            animation: slideDown 0.6s ease-out;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .header-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            font-size: 32px;
+            font-weight: 800;
+            background: var(--primary-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header-icon {
+            font-size: 36px;
+            filter: drop-shadow(0 4px 8px rgba(102, 126, 234, 0.3));
+        }
+
+        .header p {
+            color: #64748b;
+            font-size: 15px;
+            margin-top: 8px;
+            font-weight: 500;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 20px;
+            border-radius: 12px;
+            background: #f0fdf4;
+            border: 1px solid #86efac;
+            font-size: 13px;
+            font-weight: 600;
+            color: #166534;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #22c55e;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 420px 1fr;
+            gap: 32px;
+        }
+
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 28px;
+            box-shadow: var(--shadow-md);
+            border: 1px solid var(--glass-border);
+            transition: all 0.3s ease;
+            animation: fadeIn 0.6s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: scale(0.95);
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .card:hover {
+            box-shadow: var(--shadow-lg);
+            transform: translateY(-2px);
+        }
+
+        .card-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: #1e293b;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-icon {
+            font-size: 24px;
+        }
+
+        .upload-area {
+            border: 3px dashed #cbd5e1;
+            border-radius: 16px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .upload-area::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(102, 126, 234, 0.1), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .upload-area:hover::before {
+            left: 100%;
+        }
+
+        .upload-area:hover {
+            border-color: #667eea;
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
+            transform: scale(1.02);
+        }
+
+        .upload-area.active {
+            border-color: #667eea;
+            background: linear-gradient(135deg, #eef2ff 0%, #ddd6fe 100%);
+            border-style: solid;
+        }
+
+        .upload-icon {
+            font-size: 56px;
+            margin-bottom: 16px;
+            animation: bounce 2s ease-in-out infinite;
+        }
+
+        @keyframes bounce {
+
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+
+            50% {
+                transform: translateY(-10px);
+            }
+        }
+
+        .upload-text {
+            color: #475569;
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .upload-subtext {
+            color: #94a3b8;
+            font-size: 13px;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 14px 24px;
+            border: none;
+            border-radius: 12px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.3);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+
+        .btn:hover::before {
+            width: 300px;
+            height: 300px;
+        }
+
+        .btn-primary {
+            background: var(--primary-gradient);
+            color: white;
+            box-shadow: 0 4px 16px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 24px rgba(102, 126, 234, 0.5);
+        }
+
+        .btn-success {
+            background: var(--success-gradient);
+            color: white;
+            box-shadow: 0 4px 16px rgba(17, 153, 142, 0.4);
+        }
+
+        .btn-success:hover:not(:disabled) {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 24px rgba(17, 153, 142, 0.5);
+        }
+
+        .btn-secondary {
+            background: white;
+            color: #667eea;
+            border: 2px solid #667eea;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: #eef2ff;
+            transform: translateY(-2px);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .search-container {
+            position: relative;
+            margin-bottom: 20px;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 14px 20px 14px 48px;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            font-size: 15px;
+            transition: all 0.3s ease;
+            background: white;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 20px;
+            color: #94a3b8;
+        }
+
+        .name-list {
+            max-height: 240px;
+            overflow-y: auto;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            background: #fafbfc;
+        }
+
+        .name-item {
+            padding: 14px 20px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border-bottom: 1px solid #e2e8f0;
+            font-weight: 500;
+            color: #475569;
+        }
+
+        .name-item:last-child {
+            border-bottom: none;
+        }
+
+        .name-item:hover {
+            background: #eef2ff;
+            color: #667eea;
+            padding-left: 24px;
+        }
+
+        .name-item.selected {
+            background: var(--primary-gradient);
+            color: white;
+            font-weight: 700;
+        }
+
+        .field-list {
+            max-height: 450px;
+            overflow-y: auto;
+            padding-right: 8px;
+        }
+
+        .field-item {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 14px 16px;
+            border-radius: 12px;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            transition: all 0.2s ease;
+            border: 2px solid transparent;
+        }
+
+        .field-item:hover {
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
+            border-color: #c7d2fe;
+            transform: translateX(4px);
+        }
+
+        .field-checkbox {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+            accent-color: #667eea;
+        }
+
+        .field-label {
+            flex: 1;
+            font-size: 14px;
+            font-weight: 600;
+            color: #334155;
+        }
+
+        .field-type {
+            font-size: 11px;
+            padding: 5px 12px;
+            border-radius: 6px;
+            background: #e0e7ff;
+            color: #667eea;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .field-page {
+            font-size: 11px;
+            padding: 5px 10px;
+            border-radius: 6px;
+            background: #fef3c7;
+            color: #92400e;
+            font-weight: 600;
+        }
+
+        .pdf-viewer {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 32px;
+            box-shadow: var(--shadow-md);
+            border: 1px solid var(--glass-border);
+            min-height: 700px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .pdf-placeholder {
+            text-align: center;
+            color: #94a3b8;
+        }
+
+        .pdf-placeholder-icon {
+            font-size: 80px;
+            margin-bottom: 20px;
+            opacity: 0.6;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        .pdf-iframe {
+            width: 100%;
+            height: 700px;
+            border: none;
+            border-radius: 12px;
+            box-shadow: var(--shadow-md);
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 16px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 700;
+            margin-top: 16px;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .status-success {
+            background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+            color: #065f46;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2);
+        }
+
+        .status-info {
+            background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+            color: #1e40af;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);
+        }
+
+        .status-warning {
+            background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+            color: #92400e;
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.2);
+        }
+
+        .file-info {
+            background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+            padding: 16px;
+            border-radius: 12px;
+            margin-top: 16px;
+            font-size: 13px;
+            color: #475569;
+            border: 1px solid #cbd5e1;
+        }
+
+        .file-info strong {
+            color: #1e293b;
+            font-weight: 700;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e2e8f0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 16px;
+            position: relative;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--primary-gradient);
+            border-radius: 10px;
+            transition: width 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .progress-fill::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            right: 0;
+            background: linear-gradient(90deg,
+                    transparent,
+                    rgba(255, 255, 255, 0.3),
+                    transparent);
+            animation: shimmer 2s infinite;
+        }
+
+        @keyframes shimmer {
+            0% {
+                transform: translateX(-100%);
+            }
+
+            100% {
+                transform: translateX(100%);
+            }
+        }
+
+        .progress-text {
+            font-size: 12px;
+            color: #64748b;
+            margin-top: 8px;
+            font-weight: 600;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 32px;
+            right: 32px;
+            background: white;
+            padding: 20px 24px;
+            border-radius: 12px;
+            box-shadow: var(--shadow-lg);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            z-index: 1000;
+            animation: slideUp 0.3s ease-out;
+            max-width: 400px;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .toast-icon {
+            font-size: 24px;
+        }
+
+        .toast-message {
+            flex: 1;
+            font-size: 14px;
+            font-weight: 600;
+            color: #1e293b;
+        }
+
+        .select-all-btn {
+            padding: 8px 16px;
+            background: #eef2ff;
+            border: 2px solid #c7d2fe;
+            border-radius: 8px;
+            color: #667eea;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin-bottom: 12px;
+        }
+
+        .select-all-btn:hover {
+            background: #ddd6fe;
+            border-color: #a5b4fc;
+        }
+
+        .wizard-steps {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 32px;
+            padding: 24px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border-radius: 16px;
+            box-shadow: var(--shadow-md);
+        }
+
+        .wizard-step {
+            flex: 1;
+            text-align: center;
+            position: relative;
+            padding: 0 16px;
+        }
+
+        .wizard-step::after {
+            content: '';
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            width: 100%;
+            height: 3px;
+            background: #e2e8f0;
+            z-index: -1;
+        }
+
+        .wizard-step:last-child::after {
+            display: none;
+        }
+
+        .wizard-step-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #e2e8f0;
+            color: #94a3b8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 8px;
+            font-weight: 700;
+            transition: all 0.3s ease;
+        }
+
+        .wizard-step.active .wizard-step-icon {
+            background: var(--primary-gradient);
+            color: white;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+            transform: scale(1.1);
+        }
+
+        .wizard-step.completed .wizard-step-icon {
+            background: var(--success-gradient);
+            color: white;
+        }
+
+        .wizard-step-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #64748b;
+        }
+
+        .wizard-step.active .wizard-step-label {
+            color: #667eea;
+            font-weight: 700;
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(135deg, #cbd5e1 0%, #94a3b8 100%);
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(135deg, #94a3b8 0%, #64748b 100%);
+        }
+
+        @media (max-width: 1200px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .loading-spinner {
+            border: 3px solid #f3f4f6;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Background particles -->
+    <div class="bg-particle" style="width: 100px; height: 100px; top: 10%; left: 5%; animation-delay: 0s;"></div>
+    <div class="bg-particle" style="width: 150px; height: 150px; top: 60%; right: 10%; animation-delay: 2s;"></div>
+    <div class="bg-particle" style="width: 80px; height: 80px; bottom: 20%; left: 15%; animation-delay: 4s;"></div>
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // API Configuration
+        const API_BASE_URL = 'http://localhost:5000/api';
+        const socket = io('http://localhost:5000');
+
+        function DocuMindApp() {
+            // State management
+            const [pdfFile, setPdfFile] = useState(null);
+            const [pdfUrl, setPdfUrl] = useState(null);
+            const [fileId, setFileId] = useState(null);
+            const [pdfHash, setPdfHash] = useState(null);
+            const [searchQuery, setSearchQuery] = useState('');
+            const [selectedName, setSelectedName] = useState(null);
+            const [extractedFields, setExtractedFields] = useState([]);
+            const [selectedFields, setSelectedFields] = useState(new Set());
+            const [isDragging, setIsDragging] = useState(false);
+            const [isProcessing, setIsProcessing] = useState(false);
+            const [progress, setProgress] = useState(0);
+            const [progressMessage, setProgressMessage] = useState('');
+            const [persons, setPersons] = useState([]);
+            const [currentStep, setCurrentStep] = useState(1);
+            const [toast, setToast] = useState(null);
+            const [serverConnected, setServerConnected] = useState(false);
+            const [taskId, setTaskId] = useState(null);
+
+            const fileInputRef = useRef(null);
+
+            // WebSocket connection
+            useEffect(() => {
+                socket.on('connect', () => {
+                    console.log('Connected to server');
+                    setServerConnected(true);
+                    showToast('✓ Connected to server', 'success');
+                });
+
+                socket.on('disconnect', () => {
+                    console.log('Disconnected from server');
+                    setServerConnected(false);
+                });
+
+                socket.on('pipeline_progress', (data) => {
+                    console.log('Progress update:', data);
+                    setProgress(data.progress);
+                    setProgressMessage(data.message);
+
+                    if (data.status === 'complete') {
+                        setIsProcessing(false);
+                        showToast('✓ Processing complete!', 'success');
+                        setCurrentStep(6);
+                    } else if (data.status === 'error') {
+                        setIsProcessing(false);
+                        showToast('✗ Error: ' + data.message, 'error');
+                    }
+                });
+
+                socket.on('pdf_filled', (data) => {
+                    console.log('PDF filled event received:', data);
+                    setTaskId(data.task_id);
+
+                    // Update PDF viewer to show the filled PDF with cache-busting
+                    const timestamp = new Date().getTime();
+                    const filledPdfUrl = `${API_BASE_URL}/download/pdf/${data.task_id}?t=${timestamp}`;
+                    console.log('Updating PDF URL to:', filledPdfUrl);
+                    setPdfUrl(filledPdfUrl);
+                    showToast('✓ PDF filled successfully! Displaying filled PDF...', 'success');
+                });
+
+                return () => {
+                    socket.off('connect');
+                    socket.off('disconnect');
+                    socket.off('pipeline_progress');
+                    socket.off('pdf_filled');
+                };
+            }, []);
+
+            // Show toast notification
+            const showToast = (message, type = 'info') => {
+                setToast({ message, type });
+                setTimeout(() => setToast(null), 4000);
+            };
+
+            // File upload handlers
+            const handleFileUpload = async (file) => {
+                if (file && file.type === 'application/pdf') {
+                    setPdfFile(file);
+                    const url = URL.createObjectURL(file);
+                    setPdfUrl(url);
+
+                    // Upload to server
+                    const formData = new FormData();
+                    formData.append('file', file);
+
+                    try {
+                        setIsProcessing(true);
+                        setProgressMessage('Uploading PDF...');
+
+                        const response = await fetch(`${API_BASE_URL}/upload`, {
+                            method: 'POST',
+                            body: formData
+                        });
+
+                        const data = await response.json();
+
+                        if (response.ok) {
+                            setFileId(data.file_id);
+                            setPdfHash(data.hash);
+                            showToast('✓ PDF uploaded successfully', 'success');
+
+                            // Automatically trigger extraction to check for auto-mode
+                            setIsProcessing(true);
+                            setProgressMessage('Checking configuration...');
+
+                            try {
+                                const extractResponse = await fetch(`${API_BASE_URL}/extract-fields`, {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ file_id: data.file_id })
+                                });
+
+                                const extractData = await extractResponse.json();
+
+                                if (extractResponse.ok) {
+                                    setExtractedFields(extractData.fields);
+
+                                    // Check for auto-mode (count >= 3)
+                                    if (extractData.auto_mode && extractData.selected_fields) {
+                                        // AUTO MODE - Skip extraction and selection UI
+                                        const autoSelectedIds = extractData.fields
+                                            .filter(f => extractData.selected_fields.includes(f.name))
+                                            .map(f => f.id);
+
+                                        setSelectedFields(new Set(autoSelectedIds));
+                                        setCurrentStep(4); // Go directly to person search
+                                        showToast(`✓ Auto-fill mode: ${autoSelectedIds.length} fields pre-selected (${extractData.count} times configured)`, 'success');
+                                    } else if (extractData.previous_selection) {
+                                        // Manual mode with hint
+                                        setCurrentStep(3); // Show field selection
+                                        showToast(`✓ Extracted ${extractData.field_count} fields. Previous: ${extractData.previous_selection.join(', ')} (${extractData.count}/3)`, 'info');
+                                    } else {
+                                        // First time
+                                        setCurrentStep(3); // Show field selection
+                                        showToast(`✓ Extracted ${extractData.field_count} fields`, 'success');
+                                    }
+                                } else {
+                                    showToast('✗ Extraction failed: ' + extractData.error, 'error');
+                                    setCurrentStep(2); // Stay at upload step
+                                }
+                            } catch (extractError) {
+                                showToast('✗ Extraction error: ' + extractError.message, 'error');
+                                setCurrentStep(2); // Stay at upload step
+                            }
+                        } else {
+                            showToast('✗ Upload failed: ' + data.error, 'error');
+                        }
+                    } catch (error) {
+                        showToast('✗ Upload error: ' + error.message, 'error');
+                    } finally {
+                        setIsProcessing(false);
+                        setProgressMessage('');
+                    }
+                }
+            };
+
+            const handleDrop = (e) => {
+                e.preventDefault();
+                setIsDragging(false);
+                const file = e.dataTransfer.files[0];
+                handleFileUpload(file);
+            };
+
+            const handleDragOver = (e) => {
+                e.preventDefault();
+                setIsDragging(true);
+            };
+
+            const handleDragLeave = () => {
+                setIsDragging(false);
+            };
+
+            const handleFileSelect = (e) => {
+                const file = e.target.files[0];
+                handleFileUpload(file);
+            };
+
+            // Extract fields from PDF
+            const handleExtractFields = async () => {
+                if (!fileId) {
+                    showToast('✗ Please upload a PDF first', 'error');
+                    return;
+                }
+
+                try {
+                    setIsProcessing(true);
+                    setProgressMessage('Extracting fields from PDF...');
+
+                    const response = await fetch(`${API_BASE_URL}/extract-fields`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ file_id: fileId })
+                    });
+
+                    const data = await response.json();
+
+                    if (response.ok) {
+                        setExtractedFields(data.fields);
+
+                        // Check for auto-mode (count >= 3)
+                        if (data.auto_mode && data.selected_fields) {
+                            // Auto-select the saved fields
+                            const autoSelectedIds = data.fields
+                                .filter(f => data.selected_fields.includes(f.name))
+                                .map(f => f.id);
+
+                            setSelectedFields(new Set(autoSelectedIds));
+                            setCurrentStep(4); // Skip to person search
+                            showToast(`✓ Auto-fill mode: ${autoSelectedIds.length} fields pre-selected (${data.count} times configured)`, 'success');
+                        } else if (data.previous_selection) {
+                            // Show hint about previous selection
+                            setCurrentStep(3);
+                            showToast(`✓ Extracted ${data.field_count} fields. Previous: ${data.previous_selection.join(', ')} (${data.count}/3)`, 'info');
+                        } else {
+                            // First time - normal flow
+                            setCurrentStep(3);
+                            showToast(`✓ Extracted ${data.field_count} fields`, 'success');
+                        }
+                    } else {
+                        showToast('✗ Extraction failed: ' + data.error, 'error');
+                    }
+                } catch (error) {
+                    showToast('✗ Extraction error: ' + error.message, 'error');
+                } finally {
+                    setIsProcessing(false);
+                    setProgressMessage('');
+                }
+            };
+
+            // Toggle field selection
+            const handleFieldToggle = (fieldId) => {
+                const newSelected = new Set(selectedFields);
+                if (newSelected.has(fieldId)) {
+                    newSelected.delete(fieldId);
+                } else {
+                    newSelected.add(fieldId);
+                }
+                setSelectedFields(newSelected);
+            };
+
+            // Select/Deselect all fields
+            const handleSelectAll = () => {
+                if (selectedFields.size === extractedFields.length) {
+                    setSelectedFields(new Set());
+                } else {
+                    setSelectedFields(new Set(extractedFields.map(f => f.id)));
+                }
+            };
+
+            // Confirm field selection
+            const handleConfirmFields = () => {
+                if (selectedFields.size === 0) {
+                    showToast('✗ Please select at least one field', 'error');
+                    return;
+                }
+                setCurrentStep(4);
+                showToast(`✓ ${selectedFields.size} fields selected`, 'success');
+            };
+
+            // Search persons in Neo4j
+            const handleSearchPersons = async () => {
+                if (selectedFields.size === 0) {
+                    showToast('✗ Please select fields first', 'error');
+                    return;
+                }
+
+                try {
+                    const response = await fetch(`${API_BASE_URL}/search-persons`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            query: searchQuery,
+                            selected_fields: Array.from(selectedFields)
+                        })
+                    });
+
+                    const data = await response.json();
+
+                    if (response.ok) {
+                        setPersons(data.persons);
+                    } else {
+                        showToast('✗ Search failed: ' + data.error, 'error');
+                        setPersons([]);
+                    }
+                } catch (error) {
+                    showToast('✗ Search error: ' + error.message, 'error');
+                    setPersons([]);
+                }
+            };
+
+            // Auto-search when query changes (debounced)
+            useEffect(() => {
+                if (currentStep >= 4 && selectedFields.size > 0) {
+                    const timer = setTimeout(() => {
+                        handleSearchPersons();
+                    }, 300);
+                    return () => clearTimeout(timer);
+                }
+            }, [searchQuery, currentStep]);
+
+            // Map and fill PDF
+            const handleMapAndFill = async () => {
+                if (!selectedName) {
+                    showToast('✗ Please select a person', 'error');
+                    return;
+                }
+
+                if (selectedFields.size === 0) {
+                    showToast('✗ Please select fields', 'error');
+                    return;
+                }
+
+                try {
+                    setIsProcessing(true);
+                    setProgress(0);
+                    setProgressMessage('Starting pipeline...');
+                    setCurrentStep(5);
+
+                    const response = await fetch(`${API_BASE_URL}/map-and-fill`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            file_id: fileId,
+                            person_name: selectedName,
+                            selected_field_ids: Array.from(selectedFields)
+                        })
+                    });
+
+                    const data = await response.json();
+
+                    if (response.ok) {
+                        setTaskId(data.task_id);
+                        showToast('✓ Processing started', 'success');
+                    } else {
+                        showToast('✗ Processing failed: ' + data.error, 'error');
+                        setIsProcessing(false);
+                    }
+                } catch (error) {
+                    showToast('✗ Processing error: ' + error.message, 'error');
+                    setIsProcessing(false);
+                }
+            };
+
+            // Download filled PDF
+            const handleDownload = (fileType) => {
+                if (!taskId) {
+                    showToast('✗ No file to download', 'error');
+                    return;
+                }
+
+                const url = `${API_BASE_URL}/download/${fileType}/${taskId}`;
+                window.open(url, '_blank');
+                showToast(`✓ Downloading ${fileType}...`, 'success');
+            };
+
+            const filteredPersons = persons.filter(name =>
+                name.toLowerCase().includes(searchQuery.toLowerCase())
+            );
+
+            const wizardSteps = [
+                { num: 1, label: 'Upload' },
+                { num: 2, label: 'Extract' },
+                { num: 3, label: 'Select Fields' },
+                { num: 4, label: 'Choose Person' },
+                { num: 5, label: 'Process' },
+                { num: 6, label: 'Download' }
+            ];
+
+            return (
+                <div className="app-container">
+                    {/* Header */}
+                    <div className="header">
+                        <div className="header-content">
+                            <div>
+                                <h1>
+                                    <span className="header-icon">📄</span>
+                                    DocuMind
+                                </h1>
+                                <p>Intelligent Document Management System</p>
+                            </div>
+                            {serverConnected && (
+                                <div className="status-indicator">
+                                    <span className="status-dot"></span>
+                                    Server Connected
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Wizard Steps */}
+                    <div className="wizard-steps">
+                        {wizardSteps.map(step => (
+                            <div
+                                key={step.num}
+                                className={`wizard-step ${currentStep === step.num ? 'active' : ''} ${currentStep > step.num ? 'completed' : ''}`}
+                            >
+                                <div className="wizard-step-icon">
+                                    {currentStep > step.num ? '✓' : step.num}
+                                </div>
+                                <div className="wizard-step-label">{step.label}</div>
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="main-content">
+                        {/* Sidebar */}
+                        <div className="sidebar">
+                            {/* Upload Section */}
+                            <div className="card">
+                                <div className="card-title">
+                                    <span className="card-icon">📤</span>
+                                    Upload PDF Document
+                                </div>
+                                <div
+                                    className={`upload-area ${isDragging ? 'active' : ''}`}
+                                    onClick={() => fileInputRef.current.click()}
+                                    onDrop={handleDrop}
+                                    onDragOver={handleDragOver}
+                                    onDragLeave={handleDragLeave}
+                                >
+                                    <div className="upload-icon">📄</div>
+                                    <div className="upload-text">
+                                        {pdfFile ? pdfFile.name : 'Click to upload or drag & drop'}
+                                    </div>
+                                    <div className="upload-subtext">PDF files only (max 10MB)</div>
+                                    <input
+                                        ref={fileInputRef}
+                                        type="file"
+                                        accept="application/pdf"
+                                        onChange={handleFileSelect}
+                                        style={{ display: 'none' }}
+                                    />
+                                </div>
+                                {pdfFile && (
+                                    <div className="file-info">
+                                        <strong>File:</strong> {pdfFile.name}<br />
+                                        <strong>Size:</strong> {(pdfFile.size / 1024).toFixed(2)} KB<br />
+                                        {pdfHash && <><strong>Hash:</strong> {pdfHash.substring(0, 16)}...</>}
+                                    </div>
+                                )}
+                                <button
+                                    className="btn btn-primary"
+                                    onClick={handleExtractFields}
+                                    disabled={!fileId || isProcessing}
+                                    style={{ marginTop: '16px' }}
+                                >
+                                    {isProcessing && currentStep === 2 ? (
+                                        <>
+                                            <div className="loading-spinner"></div>
+                                            Extracting...
+                                        </>
+                                    ) : (
+                                        <>🔍 Extract Fields</>
+                                    )}
+                                </button>
+                            </div>
+
+                            {/* Field Selection - Show after extraction */}
+                            {extractedFields.length > 0 && currentStep >= 3 && (
+                                <div className="card">
+                                    <div className="card-title">
+                                        <span className="card-icon">✅</span>
+                                        Select Fields ({selectedFields.size} selected)
+                                    </div>
+                                    <button className="select-all-btn" onClick={handleSelectAll}>
+                                        {selectedFields.size === extractedFields.length ? '✗ Deselect All' : '✓ Select All'}
+                                    </button>
+                                    <div className="field-list">
+                                        {extractedFields.map((field) => (
+                                            <div key={field.id} className="field-item">
+                                                <input
+                                                    type="checkbox"
+                                                    className="field-checkbox"
+                                                    checked={selectedFields.has(field.id)}
+                                                    onChange={() => handleFieldToggle(field.id)}
+                                                />
+                                                <span className="field-label">{field.name}</span>
+                                                <span className="field-type">{field.type}</span>
+                                                <span className="field-page">P{field.page}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                    {currentStep === 3 && (
+                                        <button
+                                            className="btn btn-success"
+                                            onClick={handleConfirmFields}
+                                            disabled={selectedFields.size === 0}
+                                            style={{ marginTop: '16px' }}
+                                        >
+                                            ✓ Confirm Selection
+                                        </button>
+                                    )}
+                                </div>
+                            )}
+
+                            {/* Search Person - Show after field selection */}
+                            {currentStep >= 4 && (
+                                <div className="card">
+                                    <div className="card-title">
+                                        <span className="card-icon">🔎</span>
+                                        Search Person
+                                    </div>
+                                    <div className="search-container">
+                                        <span className="search-icon">🔍</span>
+                                        <input
+                                            type="text"
+                                            className="search-input"
+                                            placeholder="Search by name..."
+                                            value={searchQuery}
+                                            onChange={(e) => setSearchQuery(e.target.value)}
+                                        />
+                                    </div>
+                                    <div className="name-list">
+                                        {filteredPersons.length > 0 ? (
+                                            filteredPersons.map((name, index) => (
+                                                <div
+                                                    key={index}
+                                                    className={`name-item ${selectedName === name ? 'selected' : ''}`}
+                                                    onClick={() => setSelectedName(name)}
+                                                >
+                                                    {name}
+                                                </div>
+                                            ))
+                                        ) : (
+                                            <div style={{ padding: '20px', textAlign: 'center', color: '#94a3b8' }}>
+                                                {searchQuery ? 'No persons found' : 'Start typing to search...'}
+                                            </div>
+                                        )}
+                                    </div>
+                                    {selectedName && (
+                                        <div className="status-badge status-success">
+                                            ✓ Selected: {selectedName}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
+                            {/* Action Buttons */}
+                            {currentStep >= 4 && (
+                                <div className="card">
+                                    <div className="card-title">
+                                        <span className="card-icon">⚡</span>
+                                        Actions
+                                    </div>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                                        <button
+                                            className="btn btn-primary"
+                                            onClick={handleMapAndFill}
+                                            disabled={!selectedName || selectedFields.size === 0 || isProcessing}
+                                        >
+                                            {isProcessing ? (
+                                                <>
+                                                    <div className="loading-spinner"></div>
+                                                    Processing...
+                                                </>
+                                            ) : (
+                                                <>🗺️ Map & Fill PDF</>
+                                            )}
+                                        </button>
+                                        {currentStep >= 6 && (
+                                            <>
+                                                <button
+                                                    className="btn btn-success"
+                                                    onClick={() => handleDownload('pdf')}
+                                                    disabled={!taskId}
+                                                >
+                                                    ⬇️ Download Filled PDF
+                                                </button>
+                                                <button
+                                                    className="btn btn-secondary"
+                                                    onClick={() => handleDownload('report')}
+                                                    disabled={!taskId}
+                                                >
+                                                    📊 Download Report
+                                                </button>
+                                            </>
+                                        )}
+                                    </div>
+                                    {isProcessing && (
+                                        <>
+                                            <div className="progress-bar">
+                                                <div className="progress-fill" style={{ width: `${progress}%` }}></div>
+                                            </div>
+                                            <div className="progress-text">{progressMessage}</div>
+                                        </>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+
+                        {/* PDF Viewer */}
+                        <div className="pdf-viewer">
+                            {pdfUrl ? (
+                                <iframe
+                                    src={pdfUrl}
+                                    className="pdf-iframe"
+                                    title="PDF Viewer"
+                                />
+                            ) : (
+                                <div className="pdf-placeholder">
+                                    <div className="pdf-placeholder-icon">📄</div>
+                                    <div style={{ fontSize: '16px', fontWeight: '600' }}>
+                                        Upload a PDF to get started
+                                    </div>
+                                    <div style={{ fontSize: '14px', marginTop: '8px' }}>
+                                        Drag and drop or click to browse
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Toast Notification */}
+                    {toast && (
+                        <div className="toast">
+                            <div className="toast-icon">
+                                {toast.type === 'success' ? '✓' : toast.type === 'error' ? '✗' : 'ℹ'}
+                            </div>
+                            <div className="toast-message">{toast.message}</div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        ReactDOM.render(<DocuMindApp />, document.getElementById('root'));
+    </script>
+</body>
+
+</html>
